@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Clicker Game مع دعم لغتين</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 30px;
+    background: #f0f0f0;
+    color: #222;
+    transition: background 0.3s, color 0.3s;
+  }
+  body.dark {
+    background: #121212;
+    color: #eee;
+  }
+  #loginContainer {
+    max-width: 300px;
+    margin: 100px auto;
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 15px #888;
+  }
+  body.dark #loginContainer {
+    background: #1e1e1e;
+    box-shadow: 0 0 15px #222;
+  }
+  #loginContainer input[type="text"] {
+    width: 90%;
+    padding: 10px;
+    font-size: 18px;
+    margin-bottom: 15px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+  }
+  #loginContainer button {
+    padding: 10px 20px;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  #mainContainer {
+    display: none;
+    max-width: 500px;
+    margin: auto;
+  }
+  #counter {
+    font-size: 72px;
+    margin: 40px 0;
+    user-select: none;
+  }
+  button.actionBtn {
+    padding: 10px 20px;
+    font-size: 18px;
+    cursor: pointer;
+    margin: 5px;
+  }
+  #leaderboard {
+    margin-top: 30px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 0 10px #aaa;
+    padding: 20px;
+  }
+  body.dark #leaderboard {
+    background: #222;
+    box-shadow: 0 0 10px #444;
+  }
+  #leaderboard h2 {
+    margin-bottom: 15px;
+  }
+  #scoresList {
+    list-style: none;
+    padding: 0;
+  }
+  #scoresList li {
+    text-align: right;
+    border-bottom: 1px solid #ddd;
+    padding: 8px 0;
+    font-size: 20px;
+  }
+  body.dark #scoresList li {
+    border-color: #555;
+  }
+</style>
+</head>
+<body>
+
+<div id="loginContainer">
+  <h2 data-text-key="loginTitle">تسجيل الدخول</h2>
+  <input type="text" id="usernameInput" placeholder="ادخل اسمك" autocomplete="off" />
+  <br />
+  <button id="loginBtn" data-text-key="loginButton">دخول</button>
+</div>
+
+<div id="mainContainer">
+  <h1><span data-text-key="welcome"></span> <span id="displayName"></span>! <span data-text-key="clickToCollect"></span></h1>
+  <div id="counter">0</div>
+  <button id="resetBtn" class="actionBtn" data-text-key="resetPoints">إعادة ضبط النقاط</button>
+  <button id="muteBtn" class="actionBtn" data-text-key="muteSound">إيقاف الصوت 🔊</button>
+  <button id="darkModeBtn" class="actionBtn" data-text-key="darkMode">تفعيل الوضع الداكن 🌙</button>
+  <button id="languageBtn" class="actionBtn">English</button>
+
+  <div id="leaderboard">
+    <h2 data-text-key="leaderboardTitle">أفضل النقاط</h2>
+    <ul id="scoresList"></ul>
+  </div>
+</div>
+
+<script>
+  const translations = {
+    ar: {
+      loginTitle: 'تسجيل الدخول',
+      loginButton: 'دخول',
+      welcome: 'مرحبا،',
+      clickToCollect: 'اضغط على الشاشة لجمع النقاط',
+      resetPoints: 'إعادة ضبط النقاط',
+      muteSound: 'إيقاف الصوت 🔊',
+      unmuteSound: 'تشغيل الصوت 🔈',
+      darkMode: 'تفعيل الوضع الداكن 🌙',
+      lightMode: 'إيقاف الوضع الداكن ☀️',
+      leaderboardTitle: 'أفضل النقاط',
+      languageBtn: 'English'
+    },
+    en: {
+      loginTitle: 'Login',
+      loginButton: 'Enter',
+      welcome: 'Welcome,',
+      clickToCollect: 'Click on the screen to collect points',
+      resetPoints: 'Reset Points',
+      muteSound: 'Mute Sound 🔊',
+      unmuteSound: 'Unmute Sound 🔈',
+      darkMode: 'Enable Dark Mode 🌙',
+      lightMode: 'Disable Dark Mode ☀️',
+      leaderboardTitle: 'Top Scores',
+      languageBtn: 'عربي'
+    }
+  };
+
+  let currentLang = localStorage.getItem('lang') || 'ar';
+
+  const loginContainer = document.getElementById('loginContainer');
+  const mainContainer = document.getElementById('mainContainer');
+  const usernameInput = document.getElementById('usernameInput');
+  const loginBtn = document.getElementById('loginBtn');
+  const displayName = document.getElementById('displayName');
+  const counterEl = document.getElementById('counter');
+  const resetBtn = document.getElementById('resetBtn');
+  const muteBtn = document.getElementById('muteBtn');
+  const darkModeBtn = document.getElementById('darkModeBtn');
+  const languageBtn = document.getElementById('languageBtn');
+  const scoresList = document.getElementById('scoresList');
+
+  let count = 0;
+  let isMuted = false;
+  let darkMode = false;
+  let username = '';
+
+  // ترجمة النصوص حسب اللغة
+  function translatePage() {
+    document.querySelectorAll('[data-text-key]').forEach(el => {
+      const key = el.getAttribute('data-text-key');
+      if (translations[currentLang] && translations[currentLang][key]) {
+        el.textContent = translations[currentLang][key];
+      }
+    });
+
+    // تحديث زر اللغة (الاسم المعروض على الزر)
+    languageBtn.textContent = translations[currentLang].languageBtn;
+
+    // تحديث أزرار الصوت والوضع الداكن حسب اللغة
+    if (isMuted) {
+      muteBtn.textContent = translations[currentLang].unmuteSound;
+    } else {
+      muteBtn.textContent = translations[currentLang].muteSound;
+    }
+
+    if (darkMode) {
+      darkModeBtn.textContent = translations[currentLang].lightMode;
+    } else {
+      darkModeBtn.textContent = translations[currentLang].darkMode;
+    }
+  }
+
+  // استرجاع بيانات المستخدم من localStorage
+  function loadSettings() {
+    isMuted = JSON.parse(localStorage.getItem('isMuted')) || false;
+    darkMode = JSON.parse(localStorage.getItem('darkMode')) || false;
+    username = localStorage.getItem('username') || '';
+    count = parseInt(localStorage.getItem('currentCount')) || 0;
+    currentLang = localStorage.getItem('lang') || 'ar';
+  }
+
+  // حفظ بيانات المستخدم في localStorage
+  function saveSettings() {
+    localStorage.setItem('isMuted', JSON.stringify(isMuted));
+    localStorage.setItem('darkMode', JSON.stringify(darkMode));
+    localStorage.setItem('username', username);
+    localStorage.setItem('currentCount', count);
+    localStorage.setItem('lang', currentLang);
+  }
+
+  // تحديث عرض العدّاد
+  function updateCounter() {
+    counterEl.textContent = count;
+  }
+
+  // تحديث ليدربورد (لجميع المستخدمين)
+  function updateLeaderboard() {
+    scoresList.innerHTML = '';
+    const allScores = JSON.parse(localStorage.getItem('leaderboard')) || [];
+    allScores.sort((a, b) => b.score - a.score);
+    allScores.slice(0, 5).forEach((entry, i) => {
+      const li = document.createElement('li');
+      li.textContent = `#${i + 1} - ${entry.name}: ${entry.score}`;
+      scoresList.appendChild(li);
+    });
+  }
+
+  // حفظ نتيجة جديدة مع اسم المستخدم - تحديث فقط إذا كانت النتيجة أعلى
+  function saveScore() {
+    let allScores = JSON.parse(localStorage.getItem('leaderboard')) || [];
+
+    const existingIndex = allScores.findIndex(entry => entry.user === username);
+
+    if (existingIndex === -1) {
+      allScores.push({ user: username, name: username, score: count });
+    } else {
+      if (count > allScores[existingIndex].score) {
+        allScores[existingIndex].score = count;
+      }
+    }
+
+    localStorage.setItem('leaderboard', JSON.stringify(allScores));
+    updateLeaderboard();
+  }
+
+  // تشغيل صوت نقرة باستخدام Web Audio API
+  function playClickSound() {
+    if (isMuted) return;
+    const ctx = new AudioContext();
+    const oscillator = ctx.createOscillator();
+    const gainNode = ctx.createGain();
+
+    oscillator.type = 'square';
+    oscillator.frequency.setValueAtTime(600, ctx.currentTime);
+    gainNode.gain.setValueAtTime(0.1, ctx.currentTime);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(ctx.destination);
+
+    oscillator.start();
+    oscillator.stop(ctx.currentTime + 0.05);
+  }
+
+  // تفعيل أو إيقاف الوضع الداكن
+  function toggleDarkMode() {
+    darkMode = !darkMode;
+    if (darkMode) {
+      document.body.classList.add('dark');
+    } else {
+      document.body.classList.remove('dark');
+    }
+    saveSettings();
+    translatePage();
+  }
+
+  // تبديل اللغة
+  function toggleLanguage() {
+    currentLang = currentLang === 'ar' ? 'en' : 'ar';
+    saveSettings();
+    translatePage();
+  }
+
+  // معالجة تسجيل الدخول
+  loginBtn.addEventListener('click', () => {
+    const name = usernameInput.value.trim();
+    if (!name) {
+      alert(currentLang === 'ar' ? 'الرجاء إدخال اسم صحيح.' : 'Please enter a valid name.');
+      return;
+    }
+    username = name;
+    localStorage.setItem('username', username);
+    loginContainer.style.display = 'none';
+    mainContainer.style.display = 'block';
+    displayName.textContent = username;
+    loadSettings();
+    updateCounter();
+    updateLeaderboard();
+    if (darkMode) document.body.classList.add('dark');
+    translatePage();
+  });
+
+  // عند تحميل الصفحة: إذا المستخدم مسجل يدخل مباشرة
+  window.onload = () => {
+    loadSettings();
+    if (username) {
+      loginContainer.style.display = 'none';
+      mainContainer.style.display = 'block';
+      displayName.textContent = username;
+      updateCounter();
+      updateLeaderboard();
+      if (darkMode) document.body.classList.add('dark');
+      translatePage();
+    }
+  };
+
+  document.body.addEventListener('click', (e) => {
+    if (
+      e.target === resetBtn ||
+      e.target === muteBtn ||
+      e.target === darkModeBtn ||
+      e.target === loginBtn ||
+      e.target === languageBtn
+    )
+      return;
+    count++;
+    updateCounter();
+    playClickSound();
+    saveSettings();
+  });
+
+  resetBtn.addEventListener('click', () => {
+    if (count === 0) return;
+    saveScore();
+    count = 0;
+    updateCounter();
+    saveSettings();
+  });
+
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted;
+    translatePage();
+    saveSettings();
+  });
+
+  darkModeBtn.addEventListener('click', () => {
+    toggleDarkMode();
+  });
+
+  languageBtn.addEventListener('click', () => {
+    toggleLanguage();
+  });
+</script>
+
+</body>
+</html>
